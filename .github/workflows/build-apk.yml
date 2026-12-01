@@ -1,0 +1,87 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-apk:
+    name: Build HBX Tools APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-37" || true
+
+      - name: Install npm dependencies
+        run: npm ci || npm install
+
+      - name: Build web app
+        run: npm run build
+
+      - name: Initialize & sync Capacitor Android project
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+
+      - name: Generate HBX Tools Android app icons
+        run: |
+          sudo apt-get update && sudo apt-get install -y librsvg2-bin
+          RES_DIR="android/app/src/main/res"
+          rm -rf "$RES_DIR/mipmap-anydpi-v26"
+          declare -A SIZES=(
+            ["mipmap-mdpi"]=48
+            ["mipmap-hdpi"]=72
+            ["mipmap-xhdpi"]=96
+            ["mipmap-xxhdpi"]=144
+            ["mipmap-xxxhdpi"]=192
+          )
+          for DIR in "${!SIZES[@]}"; do
+            SIZE=${SIZES[$DIR]}
+            mkdir -p "$RES_DIR/$DIR"
+            rsvg-convert -w "$SIZE" -h "$SIZE" public/icon.svg -o "$RES_DIR/$DIR/ic_launcher.png"
+            cp "$RES_DIR/$DIR/ic_launcher.png" "$RES_DIR/$DIR/ic_launcher_round.png"
+          done
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p release-apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk release-apk/HBX-Tools.apk
+
+      - name: Upload HBX-Tools.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: HBX-Tools-APK
+          path: release-apk/HBX-Tools.apk
+          retention-days: 30

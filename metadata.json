@@ -1,0 +1,6 @@
+{
+  "name": "HBX Tools",
+  "description": "HBX Tools — Secure, browser-based X Token Extractor, 2FA Code Generator, and US Name Generator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
