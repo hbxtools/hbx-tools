@@ -8,6 +8,8 @@ jobs:
   build-apk:
     name: Build HBX Tools APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -133,3 +135,18 @@ jobs:
           name: HBX-Tools-APK
           path: release-apk/HBX-Tools.apk
           retention-days: 30
+
+      - name: Publish direct APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="latest"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-apk/HBX-Tools.apk --clobber --repo "${{ github.repository }}"
+          else
+            gh release create "$TAG" release-apk/HBX-Tools.apk \
+              --repo "${{ github.repository }}" \
+              --target "${{ github.sha }}" \
+              --title "HBX Tools APK (Latest)" \
+              --notes "Latest automated Android APK build for HBX Tools."
+          fi
